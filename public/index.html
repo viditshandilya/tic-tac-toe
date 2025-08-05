@@ -1,0 +1,150 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Tic Tac Toe Multiplayer</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      text-align: center;
+      background: #121212;
+      color: #f30f0f;
+      margin: 0;
+      padding: 0;
+    }
+    h1 {
+      margin-top: 20px;
+    }
+    #game {
+      display: grid;
+      grid-template-columns: repeat(3, 100px);
+      gap: 10px;
+      justify-content: center;
+      margin: 30px auto;
+    }
+    .cell {
+      width: 100px;
+      height: 100px;
+      font-size: 2em;
+      background-color: #f9f4f4;
+      border: 2px solid #333;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      cursor: pointer;
+    }
+    #form, #messages, #leaderboard {
+      margin: 20px auto;
+      max-width: 400px;
+    }
+    input, button {
+      padding: 10px;
+      font-size: 1em;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 10px;
+    }
+    th, td {
+      border: 1px solid #dfdddd;
+      padding: 8px;
+    }
+    @media (max-width: 600px) {
+      .cell {
+        width: 80px;
+        height: 80px;
+        font-size: 1.5em;
+      }
+    }
+  </style>
+</head>
+<body>
+  <h1>🎮 Tic Tac Toe Multiplayer</h1>
+
+  <div id="form">
+    <input type="text" id="username" placeholder="Enter your name" />
+    <input type="text" id="room" placeholder="Room name" />
+    <button onclick="join()">Join Room</button>
+  </div>
+
+  <div id="messages"></div>
+
+  <div id="game"></div>
+
+  <button onclick="restart()">🔄 Restart Game</button>
+
+  <div id="leaderboard">
+    <h2>🏆 Leaderboard</h2>
+    <table>
+      <thead><tr><th>Player</th><th>W</th><th>L</th><th>D</th><th>Games</th><th>Win%</th></tr></thead>
+      <tbody id="board-body"></tbody>
+    </table>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    const game = document.getElementById("game");
+    const messages = document.getElementById("messages");
+    const boardBody = document.getElementById("board-body");
+    let mySymbol;
+
+    const cells = Array(9).fill(null).map((_, i) => {
+      const cell = document.createElement("div");
+      cell.className = "cell";
+      cell.dataset.index = i;
+      cell.addEventListener("click", () => {
+        socket.emit("move", i);
+      });
+      game.appendChild(cell);
+      return cell;
+    });
+
+    function join() {
+      const username = document.getElementById("username").value;
+      const room = document.getElementById("room").value;
+      if (!username || !room) return alert("Enter username and room");
+      socket.emit("join", { room, username });
+    }
+
+    function restart() {
+      socket.emit("restart");
+    }
+
+    socket.on("message", (msg) => {
+      messages.innerText = msg;
+    });
+
+    socket.on("start", ({ symbol, opponent }) => {
+      mySymbol = symbol;
+      messages.innerText = `You are ${symbol}. Playing vs ${opponent}`;
+    });
+
+    socket.on("update", ({ index, value }) => {
+      cells[index].innerText = value;
+    });
+
+    socket.on("restart", () => {
+      cells.forEach((c) => (c.innerText = ""));
+    });
+
+    socket.on("gameOver", () => {
+      // Optionally disable clicks if needed
+    });
+
+    socket.on("leaderboard", (data) => {
+      boardBody.innerHTML = "";
+      for (const player in data) {
+        const row = document.createElement("tr");
+        const stats = data[player];
+        const games = stats.wins + stats.losses + stats.draws;
+        const winPct = games > 0 ? ((stats.wins / games) * 100).toFixed(1) : "0";
+        row.innerHTML = `<td>${player}</td><td>${stats.wins}</td><td>${stats.losses}</td><td>${stats.draws}</td><td>${games}</td><td>${winPct}%</td>`;
+        boardBody.appendChild(row);
+      }
+    });
+  </script>
+</body>
+</html>
